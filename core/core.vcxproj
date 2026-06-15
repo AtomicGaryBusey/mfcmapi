@@ -847,6 +847,7 @@
     <ClInclude Include="mapi\mapiMemory.h" />
     <ClInclude Include="mapi\mapiMime.h" />
     <ClInclude Include="mapi\mapiOutput.h" />
+    <ClInclude Include="mapi\searchRestriction.h" />
     <ClInclude Include="mapi\mapiProfileFunctions.h" />
     <ClInclude Include="mapi\mapiProgress.h" />
     <ClInclude Include="mapi\mapiRuleFunctions.h" />
@@ -961,6 +962,7 @@
     <ClCompile Include="mapi\mapiProfileFunctions.cpp" />
     <ClCompile Include="mapi\mapiProgress.cpp" />
     <ClCompile Include="mapi\mapiRuleFunctions.cpp" />
+    <ClCompile Include="mapi\searchRestriction.cpp" />
     <ClCompile Include="mapi\mapiStoreFunctions.cpp" />
     <ClCompile Include="mapi\processor\dumpStore.cpp" />
     <ClCompile Include="mapi\processor\mapiProcessor.cpp" />

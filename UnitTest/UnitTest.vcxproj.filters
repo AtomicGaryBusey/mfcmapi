@@ -107,6 +107,9 @@
     <ClCompile Include="tests\proptagTest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="tests\searchRestrictionTest.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="tests\flagtest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

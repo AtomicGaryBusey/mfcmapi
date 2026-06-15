@@ -123,6 +123,9 @@
     <ClInclude Include="mapi\compressedRtf.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="mapi\searchRestriction.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="smartview\block\block.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -444,6 +447,9 @@
       <Filter>Source Files\mapi</Filter>
     </ClCompile>
     <ClCompile Include="mapi\compressedRtf.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="mapi\searchRestriction.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="smartview\AdditionalRenEntryIDs.cpp">
