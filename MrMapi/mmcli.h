@@ -70,6 +70,7 @@ namespace cli
 	extern option switchSearchDateFrom;
 	extern option switchSearchDateTo;
 	extern option switchSearchHasAttachments;
+	extern option switchSearchNoAttachments;
 	extern option switchSearchOr;
 
 	extern std::vector<option*> g_options;

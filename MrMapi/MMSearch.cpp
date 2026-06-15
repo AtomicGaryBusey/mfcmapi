@@ -46,6 +46,9 @@ namespace
 		st.wSecond = static_cast<WORD>(se);
 		return SystemTimeToFileTime(&st, &ft) != 0;
 	}
+
+	// PT_OBJECT recipient sub-table, for RES_SUBRESTRICTION (commented out in MAPIDefS.h).
+	constexpr ULONG PR_MESSAGE_RECIPIENTS_TAG = PROP_TAG(PT_OBJECT, 0x0E12);
 } // namespace
 
 void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
@@ -58,6 +61,7 @@ void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
 	const auto szDateFrom = cli::switchSearchDateFrom.empty() ? std::wstring{} : cli::switchSearchDateFrom[0];
 	const auto szDateTo = cli::switchSearchDateTo.empty() ? std::wstring{} : cli::switchSearchDateTo[0];
 	const auto bHasAttach = cli::switchSearchHasAttachments.isSet();
+	const auto bNoAttach = cli::switchSearchNoAttachments.isSet();
 	const auto bUseOr = cli::switchSearchOr.isSet();
 
 	FILETIME ftFrom = {};
@@ -79,14 +83,17 @@ void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
 	// Restriction tree, all stack-allocated. Sub-arrays are dedicated per clause
 	// so pointers between nodes stay valid for the whole DumpContentsTable call.
 	SRestriction sResTop = {};
-	SRestriction sResMiddle[6] = {}; // subject, body, from, to, date, hasAttach
+	SRestriction sResMiddle[7] = {}; // subject, body, from, to, date, hasAttach/noAttach
 	SRestriction sResSubject[2] = {}; // RES_EXIST + RES_CONTENT
 	SRestriction sResBody[2] = {}; // RES_EXIST + RES_CONTENT
 	SRestriction sResFrom[2] = {}; // RES_CONTENT (name) OR RES_CONTENT (email)
-	SRestriction sResTo[2] = {}; // RES_CONTENT (To) OR RES_CONTENT (Cc)
+	SRestriction sResTo[3] = {}; // RES_CONTENT (To) OR RES_CONTENT (Cc) OR RES_SUBRESTRICTION (recipients)
+	SRestriction sResRecipOr = {}; // RES_OR applied per recipient row
+	SRestriction sResRecipInner[3] = {}; // RES_CONTENT on PR_SMTP_ADDRESS / PR_EMAIL_ADDRESS / PR_DISPLAY_NAME
 	SRestriction sResDate[3] = {}; // RES_EXIST + RES_PROPERTY (GE) + RES_PROPERTY (LE)
 	// Needles: subject, body, from-name, from-email, to, cc, dateFrom, dateTo.
 	SPropValue sProp[8] = {};
+	SPropValue sPropRecip[3] = {}; // recipient smtp / email / display-name needles
 
 	// Substring, case-insensitive - matches the MCP's OrdinalIgnoreCase Contains().
 	// (Deliberately NOT FL_FULLSTRING, which is what the exact -Subject path uses.)
@@ -149,24 +156,44 @@ void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
 
 	if (!szTo.empty())
 	{
-		// Contents table has no per-recipient columns; match the rendered To/Cc
-		// display lines. The MCP keeps exact per-recipient SMTP matching as a
-		// client-side refinement over this result set.
+		// Match the rendered To/Cc display lines OR an actual recipient row via a
+		// RES_SUBRESTRICTION over PR_MESSAGE_RECIPIENTS (PR_SMTP_ADDRESS / PR_EMAIL_ADDRESS /
+		// PR_DISPLAY_NAME). The subrestriction catches SMTP-only matches the display line
+		// misses; the display-line disjuncts keep it working if the store can't subrestrict.
+		auto* const toNeedle = const_cast<LPWSTR>(szTo.c_str());
 		sResMiddle[i].rt = RES_OR;
-		sResMiddle[i].res.resOr.cRes = 2;
+		sResMiddle[i].res.resOr.cRes = 3;
 		sResMiddle[i].res.resOr.lpRes = &sResTo[0];
 		sResTo[0].rt = RES_CONTENT;
 		sResTo[0].res.resContent.ulFuzzyLevel = fuzzy;
 		sResTo[0].res.resContent.ulPropTag = PR_DISPLAY_TO_W;
 		sResTo[0].res.resContent.lpProp = &sProp[4];
 		sProp[4].ulPropTag = PR_DISPLAY_TO_W;
-		sProp[4].Value.lpszW = const_cast<LPWSTR>(szTo.c_str());
+		sProp[4].Value.lpszW = toNeedle;
 		sResTo[1].rt = RES_CONTENT;
 		sResTo[1].res.resContent.ulFuzzyLevel = fuzzy;
 		sResTo[1].res.resContent.ulPropTag = PR_DISPLAY_CC_W;
 		sResTo[1].res.resContent.lpProp = &sProp[5];
 		sProp[5].ulPropTag = PR_DISPLAY_CC_W;
-		sProp[5].Value.lpszW = const_cast<LPWSTR>(szTo.c_str());
+		sProp[5].Value.lpszW = toNeedle;
+		// RES_SUBRESTRICTION: apply an inner RES_OR to each row of the recipient table.
+		sResTo[2].rt = RES_SUBRESTRICTION;
+		sResTo[2].res.resSub.ulSubObject = PR_MESSAGE_RECIPIENTS_TAG;
+		sResTo[2].res.resSub.lpRes = &sResRecipOr;
+		sResRecipOr.rt = RES_OR;
+		sResRecipOr.res.resOr.cRes = 3;
+		sResRecipOr.res.resOr.lpRes = &sResRecipInner[0];
+		const ULONG recipTags[3] = {PR_SMTP_ADDRESS_W, PR_EMAIL_ADDRESS_W, PR_DISPLAY_NAME_W};
+		for (auto r = 0; r < 3; r++)
+		{
+			sResRecipInner[r].rt = RES_CONTENT;
+			sResRecipInner[r].res.resContent.ulFuzzyLevel = fuzzy;
+			sResRecipInner[r].res.resContent.ulPropTag = recipTags[r];
+			sResRecipInner[r].res.resContent.lpProp = &sPropRecip[r];
+			sPropRecip[r].ulPropTag = recipTags[r];
+			sPropRecip[r].Value.lpszW = toNeedle;
+		}
+
 		i++;
 	}
 
@@ -211,6 +238,16 @@ void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
 	{
 		sResMiddle[i].rt = RES_BITMASK;
 		sResMiddle[i].res.resBitMask.relBMR = BMR_NEZ;
+		sResMiddle[i].res.resBitMask.ulPropTag = PR_MESSAGE_FLAGS;
+		sResMiddle[i].res.resBitMask.ulMask = MSGFLAG_HASATTACH;
+		i++;
+	}
+
+	if (bNoAttach)
+	{
+		// BMR_EQZ: the MSGFLAG_HASATTACH bit is zero (no attachments).
+		sResMiddle[i].rt = RES_BITMASK;
+		sResMiddle[i].res.resBitMask.relBMR = BMR_EQZ;
 		sResMiddle[i].res.resBitMask.ulPropTag = PR_MESSAGE_FLAGS;
 		sResMiddle[i].res.resBitMask.ulMask = MSGFLAG_HASATTACH;
 		i++;

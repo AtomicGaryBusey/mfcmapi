@@ -95,6 +95,7 @@ namespace cli
 	option switchSearchDateFrom{L"SearchDateFrom", cmdmodeSearch, 1, 1, OPT_NOOPT};
 	option switchSearchDateTo{L"SearchDateTo", cmdmodeSearch, 1, 1, OPT_NOOPT};
 	option switchSearchHasAttachments{L"SearchHasAttachments", cmdmodeSearch, 0, 0, OPT_NOOPT};
+	option switchSearchNoAttachments{L"SearchNoAttachments", cmdmodeSearch, 0, 0, OPT_NOOPT};
 	option switchSearchOr{L"SearchOr", cmdmodeSearch, 0, 0, OPT_NOOPT};
 
 	// If we want to add aliases for any switches, add them here
@@ -172,6 +173,7 @@ namespace cli
 		&switchSearchDateFrom,
 		&switchSearchDateTo,
 		&switchSearchHasAttachments,
+		&switchSearchNoAttachments,
 		&switchSearchOr,
 		// If we want to add aliases for any switches, add them here
 		&switchHelpAlias,
@@ -278,10 +280,11 @@ namespace cli
 			switchSearchFrom.name(),
 			switchSearchTo.name());
 		wprintf_s(
-			L"          [-%ws <iso8601>] [-%ws <iso8601>] [-%ws] [-%ws]\n",
+			L"          [-%ws <iso8601>] [-%ws <iso8601>] [-%ws] [-%ws] [-%ws]\n",
 			switchSearchDateFrom.name(),
 			switchSearchDateTo.name(),
 			switchSearchHasAttachments.name(),
+			switchSearchNoAttachments.name(),
 			switchSearchOr.name());
 		wprintf_s(
 			L"   MrMAPI -%ws [-%ws <profile>] [-%ws <folder>]\n",
@@ -446,6 +449,7 @@ namespace cli
 				L"   -%ws <iso8601>  Delivery time on or after (ISO-8601 UTC).\n", switchSearchDateFrom.name());
 			wprintf_s(L"   -%ws <iso8601>    Delivery time on or before (ISO-8601 UTC).\n", switchSearchDateTo.name());
 			wprintf_s(L"   -%ws  Only messages that have attachments.\n", switchSearchHasAttachments.name());
+			wprintf_s(L"   -%ws  Only messages with NO attachments.\n", switchSearchNoAttachments.name());
 			wprintf_s(L"   -%ws  Combine predicates with OR instead of AND.\n", switchSearchOr.name());
 			wprintf_s(L"\n");
 			wprintf_s(L"   Child Folders:\n");
@@ -820,7 +824,7 @@ namespace cli
 			else if (
 				switchSearchSubject.empty() && switchSearchBody.empty() && switchSearchFrom.empty() &&
 				switchSearchTo.empty() && switchSearchDateFrom.empty() && switchSearchDateTo.empty() &&
-				!switchSearchHasAttachments.isSet())
+				!switchSearchHasAttachments.isSet() && !switchSearchNoAttachments.isSet())
 				options.mode = cmdmodeHelp;
 
 			break;
