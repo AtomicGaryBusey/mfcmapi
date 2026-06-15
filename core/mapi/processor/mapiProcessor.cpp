@@ -306,6 +306,7 @@ namespace mapi::processor
 			contPR_SEARCH_KEY,
 			contPR_RECORD_KEY,
 			contPidTagMid,
+			contPR_SENDER_NAME,
 			contNUM_COLS
 		};
 		static const SizedSPropTagArray(contNUM_COLS, contCols) = {
@@ -317,7 +318,8 @@ namespace mapi::processor
 			 PR_ENTRYID,
 			 PR_SEARCH_KEY,
 			 PR_RECORD_KEY,
-			 PidTagMid},
+			 PidTagMid,
+			 PR_SENDER_NAME},
 		};
 
 		LPMAPITABLE lpContentsTable = nullptr;

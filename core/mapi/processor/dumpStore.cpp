@@ -238,7 +238,7 @@ namespace mapi::processor
 		if (m_szFolderPath.empty()) return;
 		if (m_bOutputList)
 		{
-			wprintf_s(L"Subject, Message Class, Filename\n");
+			wprintf_s(L"Subject, Message Class, Filename, Sender, Delivery Time\n");
 			return;
 		}
 
@@ -307,7 +307,48 @@ namespace mapi::processor
 		if (bOutputMSG) szExt = L".msg"; // STRING_OK
 
 		auto szFileName = file::BuildFileNameAndPath(szExt, szSubj, szFolderPath, &recordKey);
-		wprintf_s(L",\"%ws\"\n", szFileName.c_str());
+		wprintf_s(L",\"%ws\"", szFileName.c_str());
+
+		// Sender (PR_SENDER_NAME) — appended so Filename stays at column index 2.
+		std::wstring szSender;
+		auto lpSender = PpropFindProp(lpSRow->lpProps, lpSRow->cValues, PR_SENDER_NAME_W);
+		if (lpSender && strings::CheckStringProp(lpSender, PT_UNICODE))
+		{
+			szSender = lpSender->Value.lpszW;
+		}
+		else
+		{
+			lpSender = PpropFindProp(lpSRow->lpProps, lpSRow->cValues, PR_SENDER_NAME_A);
+			if (lpSender && strings::CheckStringProp(lpSender, PT_STRING8))
+				szSender = strings::stringTowstring(lpSender->Value.lpszA);
+		}
+
+		wprintf_s(L",\"%ws\"", szSender.c_str());
+
+		// Delivery time as ISO-8601 UTC (PT_SYSTIME FILETIME -> SYSTEMTIME); empty if absent/unset.
+		std::wstring szDelivery;
+		const auto lpDelivery = PpropFindProp(lpSRow->lpProps, lpSRow->cValues, PR_MESSAGE_DELIVERY_TIME);
+		if (lpDelivery && PROP_TYPE(lpDelivery->ulPropTag) == PT_SYSTIME)
+		{
+			SYSTEMTIME st = {};
+			if (FileTimeToSystemTime(&lpDelivery->Value.ft, &st))
+			{
+				wchar_t buf[32] = {};
+				swprintf_s(
+					buf,
+					_countof(buf),
+					L"%04u-%02u-%02uT%02u:%02u:%02uZ",
+					st.wYear,
+					st.wMonth,
+					st.wDay,
+					st.wHour,
+					st.wMinute,
+					st.wSecond);
+				szDelivery = buf;
+			}
+		}
+
+		wprintf_s(L",\"%ws\"\n", szDelivery.c_str());
 	}
 
 	bool dumpStore::DoContentsTablePerRowWork(_In_ const _SRow* lpSRow, ULONG ulCurRow)
