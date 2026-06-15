@@ -786,6 +786,13 @@ namespace cli
 		else if (options.flags & OPT_NEEDOUTPUTFILE && switchOutput.empty())
 			options.mode = cmdmodeHelp;
 
+		// MSG/List/Recent are mode-neutral output modifiers but are only meaningful for the contents
+		// and search modes. Combining them with a foreign mode (Acl/Rules/Store/XML/...) is a mistake;
+		// reject it rather than silently ignoring the modifier (restores the pre-2b conflict behavior).
+		if ((switchMSG.isSet() || switchList.isSet() || switchRecent.isSet()) && options.mode != cmdmodeContents &&
+			options.mode != cmdmodeSearch && options.mode != cmdmodeHelp && options.mode != cmdmodeHelpFull)
+			options.mode = cmdmodeHelp;
+
 		switch (options.mode)
 		{
 		case cmdmodePropTag:

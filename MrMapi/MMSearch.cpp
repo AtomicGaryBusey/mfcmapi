@@ -10,8 +10,10 @@
 // Builds a single SRestriction from the -Search* switches and hands it to the
 // existing DumpContentsTable pipeline, which calls IMAPITable::Restrict against
 // the folder contents table. Unlike the MCP's prior client-side filtering, this
-// evaluates the predicates server-side over the WHOLE folder (no top-N window),
-// so a non-match is genuine proof of absence for the expressible predicates.
+// evaluates the predicates server-side over the WHOLE folder, so a non-match is
+// genuine proof of absence for the server-expressible predicates -- UNLESS the
+// caller also passes -Recent, which caps the OUTPUT to the N most-recent matches
+// (a window; absence is then no longer provable).
 //
 // Memory: the whole restriction tree, the SPropValue array, and the needle
 // strings live as locals here. DumpContentsTable runs synchronously, so they
@@ -28,9 +30,11 @@ namespace
 	bool ParseIso8601ToFileTime(const std::wstring& str, FILETIME& ft)
 	{
 		auto y = 0, mo = 0, d = 0, h = 0, mi = 0, se = 0;
-		// 'T' (and the space fallback) are literal-matched by swscanf_s.
-		auto n = swscanf_s(str.c_str(), L"%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &se);
-		if (n < 3) n = swscanf_s(str.c_str(), L"%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &se);
+		// Field widths bound each component (no overflow from absurd input); 'T' (and the space
+		// fallback) are literal-matched. Only the leading date[/time] prefix is honored; any trailing
+		// 'Z'/garbage is ignored (the MCP normalizes to canonical UTC before calling).
+		auto n = swscanf_s(str.c_str(), L"%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &se);
+		if (n < 3) n = swscanf_s(str.c_str(), L"%4d-%2d-%2d %2d:%2d:%2d", &y, &mo, &d, &h, &mi, &se);
 		if (n < 3) return false;
 
 		auto st = SYSTEMTIME{};
@@ -233,8 +237,16 @@ void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
 		output::outputRestriction(output::dbgLevel::Generic, nullptr, lpRes, nullptr);
 	}
 
-	// ulCount = 0: no -Recent cap, so the restriction runs against the whole
-	// folder (the point of native search). DumpContentsTable honors -L/-MSG/-Output.
+	// -Recent (if set) caps the OUTPUT to the N most-recent matches AFTER the
+	// whole-folder restriction + descending delivery-time sort. Omit it for an
+	// unbounded, proof-of-absence search. Warn when it's set so a windowed result
+	// is never mistaken for whole-folder coverage.
+	if (cli::switchRecent.isSet())
+		output::DebugPrint(
+			output::dbgLevel::Console,
+			L"Note: -Recent caps -Query output to the %u most-recent matches; this is a window, not whole-folder.\n",
+			cli::switchRecent.atULONG(0));
+
 	DumpContentsTable(
 		cli::switchProfile[0].c_str(),
 		lpMDB,
