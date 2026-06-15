@@ -36,6 +36,12 @@
     <ClInclude Include="MMContents.h">
       <Filter>Source Files\MrMAPI</Filter>
     </ClInclude>
+    <ClCompile Include="MMSearch.cpp">
+      <Filter>Source Files\MrMAPI</Filter>
+    </ClCompile>
+    <ClInclude Include="MMSearch.h">
+      <Filter>Source Files\MrMAPI</Filter>
+    </ClInclude>
     <ClCompile Include="MMErr.cpp">
       <Filter>Source Files\MrMAPI</Filter>
     </ClCompile>

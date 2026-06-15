@@ -55,13 +55,16 @@ namespace cli
 	option switchXML{L"XML", cmdmodeXML, 0, 0, OPT_NEEDMAPIINIT | OPT_INITMFC | OPT_NEEDINPUTFILE};
 	option switchSubject{L"Subject", cmdmodeContents, 1, 1, OPT_NOOPT};
 	option switchMessageClass{L"MessageClass", cmdmodeContents, 1, 1, OPT_NOOPT};
-	option switchMSG{L"MSG", cmdmodeContents, 0, 0, OPT_NOOPT};
-	option switchList{L"List", cmdmodeContents, 0, 0, OPT_NOOPT};
+	// MSG/List/Recent are mode-neutral output modifiers so they can be shared
+	// by -Contents and -Query (cmdmodeSearch). Contents mode is still gated by
+	// -Contents/-HiddenContents, so dropping their cmdmodeContents binding is safe.
+	option switchMSG{L"MSG", cmdmodeUnknown, 0, 0, OPT_NOOPT};
+	option switchList{L"List", cmdmodeUnknown, 0, 0, OPT_NOOPT};
 	option switchChildFolders{L"ChildFolders", cmdmodeChildFolders, 0, 0, OPT_INITALL | OPT_NEEDFOLDER};
 	option switchFid{L"FID", cmdmodeFidMid, 0, 1, OPT_INITALL | OPT_NEEDSTORE};
 	option switchMid{L"MID", cmdmodeFidMid, 0, 1, OPT_INITALL};
 	option switchFlag{L"Flag", cmdmodeUnknown, 1, 1, OPT_NOOPT};
-	option switchRecent{L"Recent", cmdmodeContents, 1, 1, OPT_NOOPT};
+	option switchRecent{L"Recent", cmdmodeUnknown, 1, 1, OPT_NOOPT};
 	option switchStore{L"Store", cmdmodeStoreProperties, 0, 1, OPT_INITALL | OPT_NEEDNUM};
 	option switchVersion{L"Version", cmdmodeUnknown, 1, 1, OPT_NOOPT};
 	option switchSize{L"Size", cmdmodeFolderSize, 0, 0, OPT_INITALL | OPT_NEEDFOLDER};
@@ -80,6 +83,19 @@ namespace cli
 	option switchMailbox{L"Mailbox", cmdmodeUnknown, 1, 1, OPT_INITALL | OPT_NEEDSTORE};
 	// Share Store's parse mode so either switch order works; validation selects the final mode.
 	option switchEntryID{L"EntryID", cmdmodeStoreProperties, 1, 1, OPT_INITALL};
+
+	// Phase 2b native server-side search. Trigger is -Query (NOT -Search*, which
+	// the legacy switchSearch prefix-matches). Predicate switches use full names
+	// and are registered after switchSearch in g_options so prefix matching is safe.
+	option switchQuery{L"Query", cmdmodeSearch, 0, 0, OPT_INITALL | OPT_NEEDFOLDER};
+	option switchSearchSubject{L"SearchSubject", cmdmodeSearch, 1, 1, OPT_NOOPT};
+	option switchSearchBody{L"SearchBody", cmdmodeSearch, 1, 1, OPT_NOOPT};
+	option switchSearchFrom{L"SearchFrom", cmdmodeSearch, 1, 1, OPT_NOOPT};
+	option switchSearchTo{L"SearchTo", cmdmodeSearch, 1, 1, OPT_NOOPT};
+	option switchSearchDateFrom{L"SearchDateFrom", cmdmodeSearch, 1, 1, OPT_NOOPT};
+	option switchSearchDateTo{L"SearchDateTo", cmdmodeSearch, 1, 1, OPT_NOOPT};
+	option switchSearchHasAttachments{L"SearchHasAttachments", cmdmodeSearch, 0, 0, OPT_NOOPT};
+	option switchSearchOr{L"SearchOr", cmdmodeSearch, 0, 0, OPT_NOOPT};
 
 	// If we want to add aliases for any switches, add them here
 	option switchHelpAlias{L"Help", cmdmodeHelpFull, 0, 0, OPT_INITMFC};
@@ -146,6 +162,17 @@ namespace cli
 		&switchRecurse,
 		&switchMailbox,
 		&switchEntryID,
+		// Phase 2b search switches. Must come after &switchSearch (registered above)
+		// so the parser's prefix match resolves -S* to the legacy switch, not these.
+		&switchQuery,
+		&switchSearchSubject,
+		&switchSearchBody,
+		&switchSearchFrom,
+		&switchSearchTo,
+		&switchSearchDateFrom,
+		&switchSearchDateTo,
+		&switchSearchHasAttachments,
+		&switchSearchOr,
 		// If we want to add aliases for any switches, add them here
 		&switchHelpAlias,
 	};
@@ -237,6 +264,25 @@ namespace cli
 			switchFindProperty.name(),
 			switchFindNamedProperty.name(),
 			switchRecurse.name());
+		wprintf_s(
+			L"   MrMAPI -%ws [-%ws <profile>] [-%ws <folder>] [-%ws <output directory>] [-%ws]\n",
+			switchQuery.name(),
+			switchProfile.name(),
+			switchFolder.name(),
+			switchOutput.name(),
+			switchList.name());
+		wprintf_s(
+			L"          [-%ws <text>] [-%ws <text>] [-%ws <text>] [-%ws <text>]\n",
+			switchSearchSubject.name(),
+			switchSearchBody.name(),
+			switchSearchFrom.name(),
+			switchSearchTo.name());
+		wprintf_s(
+			L"          [-%ws <iso8601>] [-%ws <iso8601>] [-%ws] [-%ws]\n",
+			switchSearchDateFrom.name(),
+			switchSearchDateTo.name(),
+			switchSearchHasAttachments.name(),
+			switchSearchOr.name());
 		wprintf_s(
 			L"   MrMAPI -%ws [-%ws <profile>] [-%ws <folder>]\n",
 			switchChildFolders.name(),
@@ -388,6 +434,19 @@ namespace cli
 				L"   -FindN  (or -%ws) Restrict output to messages which contain given named properties.\n",
 				switchFindNamedProperty.name());
 			wprintf_s(L"   -Recur  (or -%ws) Recurse into subfolders.\n", switchRecurse.name());
+			wprintf_s(L"\n");
+			wprintf_s(L"   Native Search (server-side restriction over the whole folder):\n");
+			wprintf_s(L"   -%ws  Run a server-side search. Combine with the predicates below.\n", switchQuery.name());
+			wprintf_s(L"   -%ws <text>   Subject contains (substring, case-insensitive).\n", switchSearchSubject.name());
+			wprintf_s(L"   -%ws <text>      Body contains (substring, case-insensitive).\n", switchSearchBody.name());
+			wprintf_s(
+				L"   -%ws <text>      Sender name or address contains (substring).\n", switchSearchFrom.name());
+			wprintf_s(L"   -%ws <text>        Display To/Cc contains (substring).\n", switchSearchTo.name());
+			wprintf_s(
+				L"   -%ws <iso8601>  Delivery time on or after (ISO-8601 UTC).\n", switchSearchDateFrom.name());
+			wprintf_s(L"   -%ws <iso8601>    Delivery time on or before (ISO-8601 UTC).\n", switchSearchDateTo.name());
+			wprintf_s(L"   -%ws  Only messages that have attachments.\n", switchSearchHasAttachments.name());
+			wprintf_s(L"   -%ws  Combine predicates with OR instead of AND.\n", switchSearchOr.name());
 			wprintf_s(L"\n");
 			wprintf_s(L"   Child Folders:\n");
 			wprintf_s(L"   -Chi (or -%ws) List child folders of selected folder.\n", switchChildFolders.name());
@@ -746,6 +805,16 @@ namespace cli
 			break;
 		case cmdmodeContents:
 			if (!(switchContents.isSet()) && !(switchAssociatedContents.isSet())) options.mode = cmdmodeHelp;
+
+			break;
+		case cmdmodeSearch:
+			// Require -Query and at least one predicate; otherwise it's just a folder dump.
+			if (!switchQuery.isSet()) options.mode = cmdmodeHelp;
+			else if (
+				switchSearchSubject.empty() && switchSearchBody.empty() && switchSearchFrom.empty() &&
+				switchSearchTo.empty() && switchSearchDateFrom.empty() && switchSearchDateTo.empty() &&
+				!switchSearchHasAttachments.isSet())
+				options.mode = cmdmodeHelp;
 
 			break;
 		case cmdmodeMAPIMIME:

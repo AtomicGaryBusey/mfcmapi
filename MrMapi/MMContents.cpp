@@ -67,8 +67,13 @@ void DumpContentsTable(
 		if (!cli::switchMoreProperties.isSet()) MyDumpStore.DisableStreamRetry();
 		if (cli::switchSkip.isSet()) MyDumpStore.DisableEmbeddedAttachments();
 
+		// -Query (cmdmodeSearch) searches the regular contents table even though it
+		// doesn't set -Contents. -HiddenContents may be combined with either to also
+		// search the associated (hidden) contents table.
 		MyDumpStore.ProcessFolders(
-			cli::switchContents.isSet(), cli::switchAssociatedContents.isSet(), cli::switchRecurse.isSet());
+			cli::switchContents.isSet() || cli::switchQuery.isSet(),
+			cli::switchAssociatedContents.isSet(),
+			cli::switchRecurse.isSet());
 	}
 }
 

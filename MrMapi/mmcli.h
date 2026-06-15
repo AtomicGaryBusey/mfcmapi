@@ -61,6 +61,16 @@ namespace cli
 	extern option switchRecurse;
 	extern option switchMailbox;
 	extern option switchEntryID;
+	// Phase 2b native server-side search (-Query and its predicate switches).
+	extern option switchQuery;
+	extern option switchSearchSubject;
+	extern option switchSearchBody;
+	extern option switchSearchFrom;
+	extern option switchSearchTo;
+	extern option switchSearchDateFrom;
+	extern option switchSearchDateTo;
+	extern option switchSearchHasAttachments;
+	extern option switchSearchOr;
 
 	extern std::vector<option*> g_options;
 
@@ -88,6 +98,7 @@ namespace cli
 		cmdmodeNamedProps,
 		cmdmodeEnumAccounts,
 		cmdmodeEntryID,
+		cmdmodeSearch,
 	};
 
 	enum OPTIONFLAGS

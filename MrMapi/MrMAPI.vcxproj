@@ -825,6 +825,7 @@
     <ClInclude Include="MMPst.h" />
     <ClInclude Include="MMReceiveFolder.h" />
     <ClInclude Include="MMRules.h" />
+    <ClInclude Include="MMSearch.h" />
     <ClInclude Include="MMSmartView.h" />
     <ClInclude Include="MMStore.h" />
     <ClInclude Include="MrMAPI.h" />
@@ -847,6 +848,7 @@
     <ClCompile Include="MMPst.cpp" />
     <ClCompile Include="MMReceiveFolder.cpp" />
     <ClCompile Include="MMRules.cpp" />
+    <ClCompile Include="MMSearch.cpp" />
     <ClCompile Include="MMSmartView.cpp" />
     <ClCompile Include="MMStore.cpp" />
     <ClCompile Include="MMEntryID.cpp" />

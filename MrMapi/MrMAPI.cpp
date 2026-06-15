@@ -17,6 +17,7 @@
 #include <MrMapi/MMMapiMime.h>
 #include <MrMapi/MMPst.h>
 #include <MrMapi/MMReceiveFolder.h>
+#include <MrMapi/MMSearch.h>
 #include <core/utility/strings.h>
 #include <core/utility/import.h>
 #include <core/mapi/mapiStoreFunctions.h>
@@ -359,6 +360,9 @@ int wmain(_In_ int argc, _In_count_(argc) wchar_t* argv[])
 				break;
 			case cli::cmdmodeContents:
 				DoContents(lpMDB, lpFolder);
+				break;
+			case cli::cmdmodeSearch:
+				DoSearch(lpMDB, lpFolder);
 				break;
 			case cli::cmdmodeXML:
 				DoMSG();
