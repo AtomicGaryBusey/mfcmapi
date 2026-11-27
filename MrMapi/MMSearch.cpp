@@ -57,7 +57,7 @@ void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
 		const auto szDateFrom = cli::switchSearchDateFrom[0];
 		if (!ParseIso8601ToFileTime(szDateFrom, criteria.dateFrom))
 		{
-			wprintf(L"Could not parse -SearchDateFrom value as ISO-8601: %ws\n", szDateFrom.c_str());
+			wprintf_s(L"Could not parse -SearchDateFrom value as ISO-8601: %ws\n", szDateFrom.c_str());
 			return;
 		}
 
@@ -69,7 +69,7 @@ void DoSearch(LPMDB lpMDB, LPMAPIFOLDER lpFolder)
 		const auto szDateTo = cli::switchSearchDateTo[0];
 		if (!ParseIso8601ToFileTime(szDateTo, criteria.dateTo))
 		{
-			wprintf(L"Could not parse -SearchDateTo value as ISO-8601: %ws\n", szDateTo.c_str());
+			wprintf_s(L"Could not parse -SearchDateTo value as ISO-8601: %ws\n", szDateTo.c_str());
 			return;
 		}
 
