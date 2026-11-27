@@ -72,8 +72,8 @@ namespace cli
 	extern option switchSearchHasAttachments;
 	extern option switchSearchNoAttachments;
 	extern option switchSearchOr;
-	// Restricts -Contents/-HiddenContents/-Query output to the one message with this entry ID.
-	extern option switchMessageEntryID;
+	// Restricts -Contents/-HiddenContents/-Query output to the one message with this record key.
+	extern option switchMessageRecordKey;
 	// Forces -FID to list folders with the per-folder walk instead of one deep hierarchy table.
 	extern option switchLegacyWalk;
 

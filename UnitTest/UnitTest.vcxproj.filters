@@ -110,7 +110,7 @@
     <ClCompile Include="tests\searchRestrictionTest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tests\messageEntryIdTest.cpp">
+    <ClCompile Include="tests\messageRecordKeyTest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="tests\fidTreeTest.cpp">

@@ -67,11 +67,11 @@ void DumpContentsTable(
 		if (!cli::switchMoreProperties.isSet()) MyDumpStore.DisableStreamRetry();
 		if (cli::switchSkip.isSet()) MyDumpStore.DisableEmbeddedAttachments();
 
-		const auto bByEntryID = cli::switchMessageEntryID.isSet();
-		if (bByEntryID)
+		const auto bByRecordKey = cli::switchMessageRecordKey.isSet();
+		if (bByRecordKey)
 		{
-			output::DebugPrint(output::dbgLevel::Console, L"Restricting output to one message by entry ID\n");
-			MyDumpStore.InitMessageEntryID(strings::HexStringToBin(cli::switchMessageEntryID[0]));
+			output::DebugPrint(output::dbgLevel::Console, L"Restricting output to one message by record key\n");
+			MyDumpStore.InitMessageRecordKey(strings::HexStringToBin(cli::switchMessageRecordKey[0]));
 		}
 
 		// -Query (cmdmodeSearch) searches the regular contents table even though it
@@ -84,9 +84,9 @@ void DumpContentsTable(
 
 		// Say so plainly when the requested message is not in the table, so a caller never mistakes
 		// "nothing written" for "written elsewhere".
-		if (bByEntryID && !MyDumpStore.FoundMessageEntryID())
+		if (bByRecordKey && !MyDumpStore.FoundMessageRecordKey())
 		{
-			wprintf_s(L"No message with the requested entry ID is in this folder's table.\n");
+			wprintf_s(L"No message with the requested record key is in this folder's table.\n");
 		}
 	}
 }

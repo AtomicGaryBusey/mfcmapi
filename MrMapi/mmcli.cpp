@@ -99,9 +99,10 @@ namespace cli
 	option switchSearchOr{L"SearchOr", cmdmodeSearch, 0, 0, OPT_NOOPT};
 
 	// Export one message by identity. Mode-neutral: it narrows -Contents, -HiddenContents or -Query to
-	// the message whose PR_ENTRYID (as printed in the -List "Entry ID" column) equals this hex value.
+	// the message whose PR_RECORD_KEY equals this hex value - the hex suffix of the file name that -List
+	// prints for it. The record key, unlike an online table's short-term entry ID, is the same in every session.
 	// Registered last in g_options so the existing -M* prefixes keep resolving as before.
-	option switchMessageEntryID{L"MessageEntryID", cmdmodeUnknown, 1, 1, OPT_NOOPT};
+	option switchMessageRecordKey{L"MessageRecordKey", cmdmodeUnknown, 1, 1, OPT_NOOPT};
 
 	// -FID lists folders from one deep hierarchy table when it can. This forces the older per-folder
 	// walk instead (slower; same output), for comparing the two or for a store where the table misleads.
@@ -184,7 +185,7 @@ namespace cli
 		&switchSearchHasAttachments,
 		&switchSearchNoAttachments,
 		&switchSearchOr,
-		&switchMessageEntryID,
+		&switchMessageRecordKey,
 		&switchLegacyWalk,
 		// If we want to add aliases for any switches, add them here
 		&switchHelpAlias,
@@ -449,9 +450,9 @@ namespace cli
 				switchFindNamedProperty.name());
 			wprintf_s(L"   -Recur  (or -%ws) Recurse into subfolders.\n", switchRecurse.name());
 			wprintf_s(
-				L"   -%ws <hex>  Output only the message with this entry ID (the \"Entry ID\"\n",
-				switchMessageEntryID.name());
-			wprintf_s(L"           column of -%ws output). Not valid with -%ws or -%ws.\n",
+				L"   -%ws <hex>  Output only the message with this record key (the hex suffix\n",
+				switchMessageRecordKey.name());
+			wprintf_s(L"           of its file name in -%ws output). Not valid with -%ws or -%ws.\n",
 				switchList.name(),
 				switchRecent.name(),
 				switchRecurse.name());
@@ -818,11 +819,11 @@ namespace cli
 			options.mode != cmdmodeSearch && options.mode != cmdmodeHelp && options.mode != cmdmodeHelpFull)
 			options.mode = cmdmodeHelp;
 
-		// -MessageEntryID names exactly one message in one folder's table, so it only makes sense with
+		// -MessageRecordKey names exactly one message in one folder's table, so it only makes sense with
 		// the contents and search modes, and a recent-N window or a subfolder walk would contradict it.
-		if (switchMessageEntryID.isSet() && options.mode != cmdmodeHelp && options.mode != cmdmodeHelpFull)
+		if (switchMessageRecordKey.isSet() && options.mode != cmdmodeHelp && options.mode != cmdmodeHelpFull)
 		{
-			const auto& hex = switchMessageEntryID[0];
+			const auto& hex = switchMessageRecordKey[0];
 			const auto valid =
 				(options.mode == cmdmodeContents || options.mode == cmdmodeSearch) && !hex.empty() &&
 				hex.size() % 2 == 0 && hex.size() <= 16384 &&
@@ -833,7 +834,7 @@ namespace cli
 				wprintf_s(
 					L"Invalid -%ws request: supply contiguous hex pairs with -%ws, -%ws or -%ws, and without -%ws or "
 					L"-%ws.\n",
-					switchMessageEntryID.name(),
+					switchMessageRecordKey.name(),
 					switchContents.name(),
 					switchAssociatedContents.name(),
 					switchQuery.name(),

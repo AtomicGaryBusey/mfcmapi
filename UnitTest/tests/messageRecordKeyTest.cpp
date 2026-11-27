@@ -3,11 +3,11 @@
 #include <MrMapi/MMcli.h>
 #include <core/mapi/processor/mapiProcessor.h>
 
-// Export of a single message by identity: the exact entry-ID comparison used to pick the row, and the
-// command-line rules for -MessageEntryID.
-namespace messageentryidtest
+// Export of a single message by identity: the exact record-key comparison used to pick the row, and the
+// command-line rules for -MessageRecordKey.
+namespace messagerecordkeytest
 {
-	TEST_CLASS(messageentryidtest){public : TEST_CLASS_INITIALIZE(initialize){unittest::init();
+	TEST_CLASS(messagerecordkeytest){public : TEST_CLASS_INITIALIZE(initialize){unittest::init();
 }
 
 TEST_METHOD_INITIALIZE(clearOptions) { ClearOptions(); }
@@ -20,40 +20,40 @@ TEST_METHOD(Matches_only_identical_bytes)
 	BYTE prefix[] = {0x00, 0x00, 0x00, 0x00, 0xAB, 0xCD};
 	const std::vector<BYTE> target = {0x00, 0x00, 0x00, 0x00, 0xAB, 0xCD, 0x01};
 
-	Assert::IsTrue(mapi::processor::EntryIDMatches(SBinary{sizeof(same), same}, target));
+	Assert::IsTrue(mapi::processor::RecordKeyMatches(SBinary{sizeof(same), same}, target));
 	// A neighbouring message differs somewhere; it must never be selected in the target's place.
-	Assert::IsFalse(mapi::processor::EntryIDMatches(SBinary{sizeof(lastByteDiffers), lastByteDiffers}, target));
+	Assert::IsFalse(mapi::processor::RecordKeyMatches(SBinary{sizeof(lastByteDiffers), lastByteDiffers}, target));
 	// A shorter value that is a prefix of the target is not the target.
-	Assert::IsFalse(mapi::processor::EntryIDMatches(SBinary{sizeof(prefix), prefix}, target));
+	Assert::IsFalse(mapi::processor::RecordKeyMatches(SBinary{sizeof(prefix), prefix}, target));
 }
 
 TEST_METHOD(Empty_or_null_never_matches)
 {
 	BYTE bytes[] = {0x01, 0x02};
 	const std::vector<BYTE> target = {0x01, 0x02};
-	Assert::IsFalse(mapi::processor::EntryIDMatches(SBinary{sizeof(bytes), bytes}, {}));
-	Assert::IsFalse(mapi::processor::EntryIDMatches(SBinary{0, nullptr}, target));
-	Assert::IsFalse(mapi::processor::EntryIDMatches(SBinary{2, nullptr}, target));
-	Assert::IsFalse(mapi::processor::EntryIDMatches(SBinary{0, nullptr}, {}));
+	Assert::IsFalse(mapi::processor::RecordKeyMatches(SBinary{sizeof(bytes), bytes}, {}));
+	Assert::IsFalse(mapi::processor::RecordKeyMatches(SBinary{0, nullptr}, target));
+	Assert::IsFalse(mapi::processor::RecordKeyMatches(SBinary{2, nullptr}, target));
+	Assert::IsFalse(mapi::processor::RecordKeyMatches(SBinary{0, nullptr}, {}));
 }
 
 TEST_METHOD(Accepted_with_contents_hidden_contents_and_query)
 {
 	Assert::AreEqual(
-		static_cast<int>(cli::cmdmodeContents), Parse({L"-Contents", L"-MessageEntryID", L"00AB12cd"}).mode);
+		static_cast<int>(cli::cmdmodeContents), Parse({L"-Contents", L"-MessageRecordKey", L"00AB12cd"}).mode);
 	ClearOptions();
 	Assert::AreEqual(
-		static_cast<int>(cli::cmdmodeContents), Parse({L"-HiddenContents", L"-MessageEntryID", L"00AB"}).mode);
+		static_cast<int>(cli::cmdmodeContents), Parse({L"-HiddenContents", L"-MessageRecordKey", L"00AB"}).mode);
 	ClearOptions();
 	Assert::AreEqual(
 		static_cast<int>(cli::cmdmodeSearch),
-		Parse({L"-Query", L"-SearchSubject", L"x", L"-MessageEntryID", L"00AB"}).mode);
+		Parse({L"-Query", L"-SearchSubject", L"x", L"-MessageRecordKey", L"00AB"}).mode);
 	ClearOptions();
 	// Output modifiers still combine with it.
 	Assert::AreEqual(
 		static_cast<int>(cli::cmdmodeContents),
-		Parse({L"-Contents", L"-MSG", L"-Skip", L"-MessageEntryID", L"00AB"}).mode);
-	Assert::AreEqual(std::wstring(L"00AB"), cli::switchMessageEntryID[0]);
+		Parse({L"-Contents", L"-MSG", L"-Skip", L"-MessageRecordKey", L"00AB"}).mode);
+	Assert::AreEqual(std::wstring(L"00AB"), cli::switchMessageRecordKey[0]);
 }
 
 TEST_METHOD(Rejects_bad_hex)
@@ -62,7 +62,7 @@ TEST_METHOD(Rejects_bad_hex)
 	{
 		ClearOptions();
 		Assert::AreEqual(
-			static_cast<int>(cli::cmdmodeHelp), Parse({L"-Contents", L"-MessageEntryID", hex}).mode, hex);
+			static_cast<int>(cli::cmdmodeHelp), Parse({L"-Contents", L"-MessageRecordKey", hex}).mode, hex);
 	}
 }
 
@@ -70,14 +70,14 @@ TEST_METHOD(Rejects_recent_recurse_and_foreign_modes)
 {
 	Assert::AreEqual(
 		static_cast<int>(cli::cmdmodeHelp),
-		Parse({L"-Contents", L"-MessageEntryID", L"00AB", L"-Recent", L"5"}).mode);
+		Parse({L"-Contents", L"-MessageRecordKey", L"00AB", L"-Recent", L"5"}).mode);
 	ClearOptions();
 	Assert::AreEqual(
-		static_cast<int>(cli::cmdmodeHelp), Parse({L"-Contents", L"-MessageEntryID", L"00AB", L"-Recurse"}).mode);
+		static_cast<int>(cli::cmdmodeHelp), Parse({L"-Contents", L"-MessageRecordKey", L"00AB", L"-Recurse"}).mode);
 	ClearOptions();
-	Assert::AreEqual(static_cast<int>(cli::cmdmodeHelp), Parse({L"-Rules", L"-MessageEntryID", L"00AB"}).mode);
+	Assert::AreEqual(static_cast<int>(cli::cmdmodeHelp), Parse({L"-Rules", L"-MessageRecordKey", L"00AB"}).mode);
 	ClearOptions();
-	Assert::AreEqual(static_cast<int>(cli::cmdmodeHelp), Parse({L"-MessageEntryID", L"00AB"}).mode);
+	Assert::AreEqual(static_cast<int>(cli::cmdmodeHelp), Parse({L"-MessageRecordKey", L"00AB"}).mode);
 }
 
 TEST_METHOD(Existing_M_prefixes_still_resolve_as_before)
@@ -86,7 +86,7 @@ TEST_METHOD(Existing_M_prefixes_still_resolve_as_before)
 	const auto options = Parse({L"-Contents", L"-Me", L"IPM.Note"});
 	Assert::AreEqual(static_cast<int>(cli::cmdmodeContents), options.mode);
 	Assert::AreEqual(std::wstring(L"IPM.Note"), cli::switchMessageClass[0]);
-	Assert::IsFalse(cli::switchMessageEntryID.isSet());
+	Assert::IsFalse(cli::switchMessageRecordKey.isSet());
 }
 
 private:
@@ -107,4 +107,4 @@ cli::OPTIONS Parse(const std::vector<std::wstring>& arguments)
 }
 }
 ;
-} // namespace messageentryidtest
+} // namespace messagerecordkeytest
