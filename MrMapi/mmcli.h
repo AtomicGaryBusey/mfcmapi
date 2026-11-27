@@ -74,6 +74,8 @@ namespace cli
 	extern option switchSearchOr;
 	// Restricts -Contents/-HiddenContents/-Query output to the one message with this entry ID.
 	extern option switchMessageEntryID;
+	// Forces -FID to list folders with the per-folder walk instead of one deep hierarchy table.
+	extern option switchLegacyWalk;
 
 	extern std::vector<option*> g_options;
 

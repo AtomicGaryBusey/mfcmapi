@@ -103,6 +103,10 @@ namespace cli
 	// Registered last in g_options so the existing -M* prefixes keep resolving as before.
 	option switchMessageEntryID{L"MessageEntryID", cmdmodeUnknown, 1, 1, OPT_NOOPT};
 
+	// -FID lists folders from one deep hierarchy table when it can. This forces the older per-folder
+	// walk instead (slower; same output), for comparing the two or for a store where the table misleads.
+	option switchLegacyWalk{L"LegacyWalk", cmdmodeUnknown, 0, 0, OPT_NOOPT};
+
 	// If we want to add aliases for any switches, add them here
 	option switchHelpAlias{L"Help", cmdmodeHelpFull, 0, 0, OPT_INITMFC};
 #pragma warning(pop)
@@ -181,6 +185,7 @@ namespace cli
 		&switchSearchNoAttachments,
 		&switchSearchOr,
 		&switchMessageEntryID,
+		&switchLegacyWalk,
 		// If we want to add aliases for any switches, add them here
 		&switchHelpAlias,
 	};
@@ -474,6 +479,9 @@ namespace cli
 			wprintf_s(L"   MID/FID Lookup\n");
 			wprintf_s(L"   -Fi  (or -%ws) Folder ID (FID) to search for.\n", switchFid.name());
 			wprintf_s(L"           If -%ws is specified without a FID, search/display all folders\n", switchFid.name());
+			wprintf_s(
+				L"   -%ws  List folders with the per-folder walk instead of one deep hierarchy table.\n",
+				switchLegacyWalk.name());
 			wprintf_s(L"   -Mid (or -%ws) Message ID (MID) to search for.\n", switchMid.name());
 			wprintf_s(
 				L"           If -%ws is specified without a MID, display all messages in folders specified by the FID "
@@ -834,6 +842,11 @@ namespace cli
 				options.mode = cmdmodeHelp;
 			}
 		}
+
+		// -LegacyWalk only changes how -FID lists folders; anywhere else it would be silently ignored.
+		if (switchLegacyWalk.isSet() && options.mode != cmdmodeFidMid && options.mode != cmdmodeHelp &&
+			options.mode != cmdmodeHelpFull)
+			options.mode = cmdmodeHelp;
 
 		switch (options.mode)
 		{

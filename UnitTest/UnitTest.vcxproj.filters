@@ -113,6 +113,9 @@
     <ClCompile Include="tests\messageEntryIdTest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="tests\fidTreeTest.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="tests\flagtest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

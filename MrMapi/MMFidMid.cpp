@@ -1,5 +1,6 @@
 #include <StdAfx.h>
 #include <MrMapi/MMFidMid.h>
+#include <MrMapi/MMFidTree.h>
 #include <MrMapi/mmcli.h>
 #include <core/mapi/processor/mapiProcessor.h>
 #include <core/mapi/extraPropTags.h>
@@ -244,6 +245,122 @@ namespace mapiprocessor
 		return false;
 	}
 
+	// Fast path for listing folders by FID: read the whole tree from ONE hierarchy table opened on the
+	// root with CONVENIENT_DEPTH, instead of opening every folder to ask for its FID and its children
+	// (about five server round trips per folder online).
+	//
+	// Returns true only when it produced the complete listing. On ANY doubt - the table or its columns are
+	// refused, a read fails part-way, or the depths do not describe a tree - it prints nothing and returns
+	// false so the caller runs the per-folder walk. Rows are buffered and printed at the end for exactly
+	// that reason: output is all from this path or all from the walk, never a mixture.
+	_Check_return_ bool TryDumpFidsFromHierarchyTable(_In_ LPMAPIFOLDER lpRoot, _In_ const std::wstring& szFid)
+	{
+		if (!lpRoot) return false;
+
+		// The walk prints the root itself first, so do the same.
+		std::wstring szRootFid;
+		{
+			static const SizedSPropTagArray(1, sptaRoot) = {1, {PidTagFolderId}};
+			ULONG ulProps = 0;
+			LPSPropValue lpProps = nullptr;
+			WC_H_GETPROPS_S(lpRoot->GetProps(LPSPropTagArray(&sptaRoot), NULL, &ulProps, &lpProps));
+			if (lpProps && PidTagFolderId == lpProps[0].ulPropTag)
+			{
+				szRootFid = smartview::FidMidToSzString(lpProps[0].Value.li.QuadPart, false);
+			}
+
+			MAPIFreeBuffer(lpProps);
+		}
+
+		enum
+		{
+			eName,
+			eFid,
+			eDepth,
+			NUM_COLS
+		};
+		static const SizedSPropTagArray(NUM_COLS, sptaCols) = {NUM_COLS, {PR_DISPLAY_NAME_W, PidTagFolderId, PR_DEPTH}};
+
+		LPMAPITABLE lpTable = nullptr;
+		auto hRes = WC_MAPI(lpRoot->GetHierarchyTable(CONVENIENT_DEPTH | fMapiUnicode, &lpTable));
+		if (SUCCEEDED(hRes) && lpTable) hRes = WC_MAPI(lpTable->SetColumns(LPSPropTagArray(&sptaCols), TBL_BATCH));
+		if (SUCCEEDED(hRes) && lpTable) hRes = WC_MAPI(lpTable->SeekRow(BOOKMARK_BEGINNING, 0, nullptr));
+
+		std::vector<fidtree::Row> rows;
+		auto bOk = SUCCEEDED(hRes) && lpTable;
+		while (bOk)
+		{
+			LPSRowSet lpRows = nullptr;
+			hRes = WC_MAPI(lpTable->QueryRows(255, NULL, &lpRows));
+			if (FAILED(hRes))
+			{
+				bOk = false;
+			}
+			else if (!lpRows || !lpRows->cRows)
+			{
+				if (lpRows) FreeProws(lpRows);
+				break;
+			}
+			else
+			{
+				for (ULONG i = 0; bOk && i < lpRows->cRows; i++)
+				{
+					const auto lpProps = lpRows->aRow[i].lpProps;
+					if (!lpProps || lpRows->aRow[i].cValues < NUM_COLS || PR_DEPTH != lpProps[eDepth].ulPropTag ||
+						lpProps[eDepth].Value.l < 1)
+					{
+						bOk = false; // without a depth the row cannot be placed in the tree
+						break;
+					}
+
+					fidtree::Row row;
+					row.depth = static_cast<unsigned long>(lpProps[eDepth].Value.l);
+					row.name = strings::CheckStringProp(&lpProps[eName], PT_UNICODE)
+								   ? strings::SanitizeFileName(lpProps[eName].Value.lpszW)
+								   : L"UnknownFolder"; // STRING_OK
+					// A folder without an ID is not printed (the walk skips it too) but still names its children.
+					if (PidTagFolderId == lpProps[eFid].ulPropTag)
+					{
+						row.fid = smartview::FidMidToSzString(lpProps[eFid].Value.li.QuadPart, false);
+					}
+
+					rows.push_back(std::move(row));
+				}
+			}
+
+			if (lpRows) FreeProws(lpRows);
+		}
+
+		if (lpTable) lpTable->Release();
+		if (!bOk) return false;
+
+		std::vector<fidtree::Entry> entries;
+		if (!fidtree::Build(rows, L"\\", entries)) return false; // STRING_OK
+
+		// Same rules as the walk: no FID asked for prints every folder; otherwise the first match ends it.
+		if (!szRootFid.empty() && (szFid.empty() || MatchFid(szFid, szRootFid)))
+		{
+			PrintFolder(szRootFid, L"\\"); // STRING_OK
+			if (!szFid.empty()) return true;
+		}
+
+		for (const auto& entry : entries)
+		{
+			if (entry.fid.empty()) continue;
+			if (szFid.empty())
+			{
+				PrintFolder(entry.fid, entry.path);
+			}
+			else if (MatchFid(szFid, entry.fid))
+			{
+				PrintFolder(entry.fid, entry.path);
+				break;
+			}
+		}
+
+		return true;
+	}
+
 	void DumpFidMid(
 		_In_ const std::wstring& lpszProfile,
 		_In_opt_ LPMDB lpMDB,
@@ -276,11 +393,19 @@ namespace mapiprocessor
 				nullptr);
 			if (lpFolder)
 			{
-				CFindFidMid MyFindFidMid;
-				MyFindFidMid.InitMDB(lpMDB);
-				MyFindFidMid.InitFolder(lpFolder);
-				MyFindFidMid.InitFidMid(lpszFid, lpszMid, bMid);
-				MyFindFidMid.ProcessFolders(true, true, true);
+				// Listing folders (no -MID) needs no per-folder work, so try the single-table read first.
+				// -LegacyWalk forces the old per-folder walk, e.g. to compare the two listings.
+				const auto bListed =
+					!bMid && !cli::switchLegacyWalk.isSet() && TryDumpFidsFromHierarchyTable(lpFolder, lpszFid);
+				if (!bListed)
+				{
+					CFindFidMid MyFindFidMid;
+					MyFindFidMid.InitMDB(lpMDB);
+					MyFindFidMid.InitFolder(lpFolder);
+					MyFindFidMid.InitFidMid(lpszFid, lpszMid, bMid);
+					MyFindFidMid.ProcessFolders(true, true, true);
+				}
+
 				lpFolder->Release();
 			}
 		}
