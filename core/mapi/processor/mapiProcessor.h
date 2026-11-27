@@ -31,6 +31,11 @@ namespace mapi::processor
 		void InitFolderContentsRestriction(_In_opt_ LPSRestriction lpRes) noexcept;
 		void InitMaxOutput(_In_ ULONG ulCount) noexcept;
 		void InitSortOrder(_In_ const _SSortOrderSet* lpSort) noexcept;
+		// Restrict contents-table processing to the single message with this entry ID (as reported by
+		// the contents table). Empty means no restriction.
+		void InitMessageEntryID(_In_ std::vector<BYTE> entryID) noexcept;
+		// True once the message named by InitMessageEntryID has been seen in a contents table.
+		bool FoundMessageEntryID() const noexcept { return m_bFoundTargetEntryID; }
 
 		// Processing functions
 		void ProcessMailboxTable(_In_ const std::wstring& szExchangeServerName);
@@ -116,5 +121,12 @@ namespace mapi::processor
 		LPSRestriction m_lpResFolderContents;
 		const _SSortOrderSet* m_lpSort;
 		ULONG m_ulCount; // Limit on the number of messages processed per folder
+		std::vector<BYTE> m_targetEntryID; // If non-empty, only this message is processed
+		bool m_bFoundTargetEntryID{};
 	};
+
+	// True when a contents-table PR_ENTRYID value is byte-for-byte the requested entry ID.
+	// An empty target never matches. Deliberately an exact comparison: the caller passes back the
+	// same bytes the table reported, and a mismatch must select nothing rather than a neighbour.
+	bool EntryIDMatches(_In_ const SBinary& candidate, _In_ const std::vector<BYTE>& target) noexcept;
 } // namespace mapi::processor

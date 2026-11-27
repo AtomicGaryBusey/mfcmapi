@@ -238,7 +238,7 @@ namespace mapi::processor
 		if (m_szFolderPath.empty()) return;
 		if (m_bOutputList)
 		{
-			wprintf_s(L"Subject, Message Class, Filename, Sender, Delivery Time\n");
+			wprintf_s(L"Subject, Message Class, Filename, Sender, Delivery Time, Entry ID\n");
 			return;
 		}
 
@@ -348,7 +348,19 @@ namespace mapi::processor
 			}
 		}
 
-		wprintf_s(L",\"%ws\"\n", szDelivery.c_str());
+		wprintf_s(L",\"%ws\"", szDelivery.c_str());
+
+		// Entry ID (PR_ENTRYID, hex) - appended last so earlier column indexes stay put. Pass it back
+		// with -MessageEntryID to export exactly this message.
+		std::wstring szEntryID;
+		const auto lpEntryID = PpropFindProp(lpSRow->lpProps, lpSRow->cValues, PR_ENTRYID);
+		if (lpEntryID && PR_ENTRYID == lpEntryID->ulPropTag)
+		{
+			const auto entryID = mapi::getBin(lpEntryID);
+			szEntryID = strings::BinToHexString(&entryID, false);
+		}
+
+		wprintf_s(L",\"%ws\"\n", szEntryID.c_str());
 	}
 
 	bool dumpStore::DoContentsTablePerRowWork(_In_ const _SRow* lpSRow, ULONG ulCurRow)

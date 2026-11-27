@@ -72,6 +72,8 @@ namespace cli
 	extern option switchSearchHasAttachments;
 	extern option switchSearchNoAttachments;
 	extern option switchSearchOr;
+	// Restricts -Contents/-HiddenContents/-Query output to the one message with this entry ID.
+	extern option switchMessageEntryID;
 
 	extern std::vector<option*> g_options;
 

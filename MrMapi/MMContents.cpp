@@ -67,6 +67,13 @@ void DumpContentsTable(
 		if (!cli::switchMoreProperties.isSet()) MyDumpStore.DisableStreamRetry();
 		if (cli::switchSkip.isSet()) MyDumpStore.DisableEmbeddedAttachments();
 
+		const auto bByEntryID = cli::switchMessageEntryID.isSet();
+		if (bByEntryID)
+		{
+			output::DebugPrint(output::dbgLevel::Console, L"Restricting output to one message by entry ID\n");
+			MyDumpStore.InitMessageEntryID(strings::HexStringToBin(cli::switchMessageEntryID[0]));
+		}
+
 		// -Query (cmdmodeSearch) searches the regular contents table even though it
 		// doesn't set -Contents. -HiddenContents may be combined with either to also
 		// search the associated (hidden) contents table.
@@ -74,6 +81,13 @@ void DumpContentsTable(
 			cli::switchContents.isSet() || cli::switchQuery.isSet(),
 			cli::switchAssociatedContents.isSet(),
 			cli::switchRecurse.isSet());
+
+		// Say so plainly when the requested message is not in the table, so a caller never mistakes
+		// "nothing written" for "written elsewhere".
+		if (bByEntryID && !MyDumpStore.FoundMessageEntryID())
+		{
+			wprintf_s(L"No message with the requested entry ID is in this folder's table.\n");
+		}
 	}
 }
 

@@ -61,6 +61,18 @@ namespace mapi::processor
 
 	void mapiProcessor::InitMaxOutput(_In_ ULONG ulCount) noexcept { m_ulCount = ulCount; }
 
+	void mapiProcessor::InitMessageEntryID(_In_ std::vector<BYTE> entryID) noexcept
+	{
+		m_targetEntryID = std::move(entryID);
+		m_bFoundTargetEntryID = false;
+	}
+
+	bool EntryIDMatches(_In_ const SBinary& candidate, _In_ const std::vector<BYTE>& target) noexcept
+	{
+		if (target.empty() || !candidate.lpb || candidate.cb != target.size()) return false;
+		return memcmp(candidate.lpb, target.data(), target.size()) == 0;
+	}
+
 	void mapiProcessor::InitSortOrder(_In_ const _SSortOrderSet* lpSort) noexcept
 	{
 		// If we ever need to hold this past the scope of the caller we'll need to copy the sort order.
@@ -357,8 +369,10 @@ namespace mapi::processor
 
 			LPSRowSet lpRows = nullptr;
 			ULONG i = 0;
+			auto bDone = false;
 			for (;;)
 			{
+				if (bDone) break;
 				// If we've output enough rows, stop
 				if (m_ulCount && i >= m_ulCount) break;
 				if (lpRows) FreeProws(lpRows);
@@ -375,7 +389,25 @@ namespace mapi::processor
 				{
 					// If we've output enough rows, stop
 					if (m_ulCount && i >= m_ulCount) break;
-					if (!DoContentsTablePerRowWork(&lpRows->aRow[iRow], i++)) continue;
+
+					// When a single message was requested by entry ID, every other row is skipped
+					// untouched (not listed, not opened), and the walk ends at the match.
+					if (!m_targetEntryID.empty())
+					{
+						const auto lpRowEID =
+							PpropFindProp(lpRows->aRow[iRow].lpProps, lpRows->aRow[iRow].cValues, PR_ENTRYID);
+						if (!lpRowEID || PR_ENTRYID != lpRowEID->ulPropTag ||
+							!EntryIDMatches(mapi::getBin(lpRowEID), m_targetEntryID))
+							continue;
+						m_bFoundTargetEntryID = true;
+						bDone = true;
+					}
+
+					if (!DoContentsTablePerRowWork(&lpRows->aRow[iRow], i++))
+					{
+						if (bDone) break;
+						continue;
+					}
 
 					const auto lpMsgEID =
 						PpropFindProp(lpRows->aRow[iRow].lpProps, lpRows->aRow[iRow].cValues, PR_ENTRYID);
@@ -408,6 +440,7 @@ namespace mapi::processor
 					}
 
 					lpMessage = nullptr;
+					if (bDone) break;
 				}
 			}
 

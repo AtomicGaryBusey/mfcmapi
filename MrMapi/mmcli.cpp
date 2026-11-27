@@ -98,6 +98,11 @@ namespace cli
 	option switchSearchNoAttachments{L"SearchNoAttachments", cmdmodeSearch, 0, 0, OPT_NOOPT};
 	option switchSearchOr{L"SearchOr", cmdmodeSearch, 0, 0, OPT_NOOPT};
 
+	// Export one message by identity. Mode-neutral: it narrows -Contents, -HiddenContents or -Query to
+	// the message whose PR_ENTRYID (as printed in the -List "Entry ID" column) equals this hex value.
+	// Registered last in g_options so the existing -M* prefixes keep resolving as before.
+	option switchMessageEntryID{L"MessageEntryID", cmdmodeUnknown, 1, 1, OPT_NOOPT};
+
 	// If we want to add aliases for any switches, add them here
 	option switchHelpAlias{L"Help", cmdmodeHelpFull, 0, 0, OPT_INITMFC};
 #pragma warning(pop)
@@ -175,6 +180,7 @@ namespace cli
 		&switchSearchHasAttachments,
 		&switchSearchNoAttachments,
 		&switchSearchOr,
+		&switchMessageEntryID,
 		// If we want to add aliases for any switches, add them here
 		&switchHelpAlias,
 	};
@@ -437,6 +443,13 @@ namespace cli
 				L"   -FindN  (or -%ws) Restrict output to messages which contain given named properties.\n",
 				switchFindNamedProperty.name());
 			wprintf_s(L"   -Recur  (or -%ws) Recurse into subfolders.\n", switchRecurse.name());
+			wprintf_s(
+				L"   -%ws <hex>  Output only the message with this entry ID (the \"Entry ID\"\n",
+				switchMessageEntryID.name());
+			wprintf_s(L"           column of -%ws output). Not valid with -%ws or -%ws.\n",
+				switchList.name(),
+				switchRecent.name(),
+				switchRecurse.name());
 			wprintf_s(L"\n");
 			wprintf_s(L"   Native Search (server-side restriction over the whole folder):\n");
 			wprintf_s(L"   -%ws  Run a server-side search. Combine with the predicates below.\n", switchQuery.name());
@@ -796,6 +809,31 @@ namespace cli
 		if ((switchMSG.isSet() || switchList.isSet() || switchRecent.isSet()) && options.mode != cmdmodeContents &&
 			options.mode != cmdmodeSearch && options.mode != cmdmodeHelp && options.mode != cmdmodeHelpFull)
 			options.mode = cmdmodeHelp;
+
+		// -MessageEntryID names exactly one message in one folder's table, so it only makes sense with
+		// the contents and search modes, and a recent-N window or a subfolder walk would contradict it.
+		if (switchMessageEntryID.isSet() && options.mode != cmdmodeHelp && options.mode != cmdmodeHelpFull)
+		{
+			const auto& hex = switchMessageEntryID[0];
+			const auto valid =
+				(options.mode == cmdmodeContents || options.mode == cmdmodeSearch) && !hex.empty() &&
+				hex.size() % 2 == 0 && hex.size() <= 16384 &&
+				hex.find_first_not_of(L"0123456789abcdefABCDEF") == std::wstring::npos && !switchRecent.isSet() &&
+				!switchRecurse.isSet();
+			if (!valid)
+			{
+				wprintf_s(
+					L"Invalid -%ws request: supply contiguous hex pairs with -%ws, -%ws or -%ws, and without -%ws or "
+					L"-%ws.\n",
+					switchMessageEntryID.name(),
+					switchContents.name(),
+					switchAssociatedContents.name(),
+					switchQuery.name(),
+					switchRecent.name(),
+					switchRecurse.name());
+				options.mode = cmdmodeHelp;
+			}
+		}
 
 		switch (options.mode)
 		{
